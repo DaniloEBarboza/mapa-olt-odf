@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mapa de Patching: OLT - EDFA - Divisor - ODF 12x12</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --ctrl: #475569;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    h1 { margin: 0 0 4px; font-size: 1.3rem; }
+    h2 { margin: 0 0 10px; font-size: 1rem; color: var(--accent); }
+    p.sub { margin: 0 0 14px; color: var(--muted); font-size: 0.85rem; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .planes {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 14px;
+    }
+    .olt-grid {
+      display: grid;
+      grid-template-columns: repeat(16, minmax(26px, 1fr));
+      gap: 3px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .slot-col {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 26px;
+    }
+    .slot-hdr {
+      text-align: center;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 0;
+      border-radius: 4px;
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .slot-hdr.ctrl {
+      background: var(--ctrl);
+      color: #e2e8f0;
+    }
+    .pon-cell {
+      height: 20px;
+      font-size: 10px;
+      font-weight: 600;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: default;
+      user-select: none;
+    }
+    .pon-cell.ctrl {
+      background: #334155;
+      color: #64748b;
+      cursor: not-allowed;
+    }
+    .pon-cell.used {
+      background: #0284c7;
+      border-color: #7dd3fc;
+      color: #fff;
+      cursor: pointer;
+    }
+    .odf-wrap {
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .odf-table {
+      border-collapse: separate;
+      border-spacing: 3px;
+      font-size: 10px;
+    }
+    .odf-row-lbl {
+      white-space: nowrap;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-weight: 600;
+    }
+    .odf-row-lbl.active-buf {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .odf-cell {
+      width: 24px;
+      height: 22px;
+      text-align: center;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      font-weight: 700;
+      cursor: default;
+    }
+    .odf-cell.reserve {
+      opacity: 0.55;
+      border-style: dashed;
+    }
+    .odf-cell.used {
+      background: #16a34a;
+      border-color: #86efac;
+      color: #fff;
+      cursor: pointer;
+      opacity: 1;
+    }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+      border: 1px solid rgba(255,255,255,0.45);
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px;
+    }
+    label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, select {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 13px;
+    }
+    input:disabled, select:disabled {
+      opacity: 0.85;
+      border-color: var(--accent);
+      color: #e0f2fe;
+      cursor: not-allowed;
+    }
+    .section-box {
+      margin-top: 12px;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(11, 18, 32, 0.55);
+    }
+    .branches {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .branch-row {
+      display: grid;
+      grid-template-columns: 95px 1fr 1fr;
+      gap: 8px;
+      align-items: center;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .branch-check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      margin: 0;
+      color: var(--text);
+    }
+    .branch-check input { width: auto; }
+    .color-select-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.5);
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      align-items: center;
+    }
+    button {
+      border: none;
+      border-radius: 6px;
+      padding: 8px 13px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 12.5px;
+    }
+    .btn-primary { background: var(--accent); color: #082f49; }
+    .btn-sec { background: #334155; color: var(--text); }
+    .btn-warn { background: var(--warn); color: #1c1917; }
+    .btn-del { background: var(--danger); color: #fff; padding: 4px 8px; font-size: 11px; }
+    .msg { font-size: 12.5px; font-weight: 600; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .toolbar input { max-width: 320px; }
+    .records-scroll {
+      max-height: 290px;
+      overflow-y: auto;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table.records {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    table.records thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #0b1220;
+      color: var(--accent);
+      text-align: left;
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    table.records tbody td {
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .readonly-banner {
+      display: none;
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid var(--accent);
+      color: #e0f2fe;
+      font-size: 12px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .readonly-banner.show { display: flex; }
+  </style>
+</head>
+<body>
+  <h1>Mapa de Patching: OLT - EDFA - ODF 12x12</h1>
+  <p class="sub">OLT 16 slots (8 y 9 control bloqueados, 16 PON por tarjeta) · EDFA 16 puertos emparejados (IN N -> OUT N) · ODF 12 Buffers x 12 Hilos (96 activos + 48 reserva).</p>
+
+  <div class="planes">
+    <div class="card">
+      <h2>Plano OLT (<span id="lblOltActiva">OLT-01</span>)</h2>
+      <div id="oltPlane" class="olt-grid"></div>
+    </div>
+    <div class="card">
+      <h2>Plano ODF 12x12 (<span id="lblOdfActivo">ODF-01</span>) · Fila = Buffer, Columna = Hilo</h2>
+      <div id="odfPlane" class="odf-wrap"></div>
+    </div>
+  </div>
+
+  <form id="formRuta" class="card">
+    <div id="roBanner" class="readonly-banner">
+      <span id="roText">Viendo registro guardado (solo lectura).</span>
+      <button type="button" class="btn-warn" id="btnNuevoModo">Salir de solo lectura / Nuevo enlace</button>
+    </div>
+
+    <div class="form-grid">
+      <div>
+        <label for="olt">OLT</label>
+        <input id="olt" required value="OLT-01">
+      </div>
+      <div>
+        <label for="slot">Slot PON (1-7, 10-16)</label>
+        <select id="slot" required></select>
+      </div>
+      <div>
+        <label for="pon">Puerto PON (1-16)</label>
+        <select id="pon" required></select>
+      </div>
+      <div>
+        <label for="potenciaSlp">Potencia de salida de SLP (dBm)</label>
+        <input id="potenciaSlp" type="number" step="0.1" placeholder="Ej: 5.0">
+      </div>
+      <div>
+        <label for="edfa">EDFA</label>
+        <input id="edfa" required value="EDFA-01">
+      </div>
+      <div>
+        <label for="edfaPuerto">Puerto EDFA IN / OUT (1-16)</label>
+        <select id="edfaPuerto" required></select>
+      </div>
+      <div>
+        <label for="odf">ODF (12x12)</label>
+        <input id="odf" required value="ODF-01">
+      </div>
+      <div>
+        <label for="nodo">Nombre del nodo</label>
+        <input id="nodo" placeholder="Ej: Nodo Centro">
+      </div>
+    </div>
+
+    <div class="section-box">
+      <h2>Potencia salida del EDFA</h2>
+      <div class="form-grid">
+        <div>
+          <label for="potenciaEdfa">Potencia salida del EDFA (dBm)</label>
+          <input id="potenciaEdfa" type="number" step="0.1" placeholder="Ej: 18.5">
+        </div>
+        <div>
+          <label for="divisor">ID Divisor</label>
+          <input id="divisor" required value="DIV-01">
+        </div>
+        <div>
+          <label for="divisorTipo">Divisor (1x2 o 1x4)</label>
+          <select id="divisorTipo">
+            <option value="2">1x2</option>
+            <option value="4">1x4</option>
+          </select>
+        </div>
+      </div>
+      <div id="branchesWrap" class="branches"></div>
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="btn-primary" id="btnGuardar">Guardar enlace</button>
+      <button type="button" class="btn-sec" id="btnCsv">Exportar CSV</button>
+      <button type="button" class="btn-sec" id="btnJson">Respaldo JSON</button>
+      <button type="button" class="btn-sec" id="btnSync">Recargar nube</button>
+      <span id="msg" class="msg"></span>
+    </div>
+  </form>
+
+  <div class="card">
+    <div class="toolbar">
+      <input id="buscar" placeholder="Buscar por OLT, EDFA, divisor, ODF, color o nodo...">
+      <span id="contador" style="color:var(--muted); font-size:12px;">0 registros</span>
+    </div>
+    <div class="records-scroll">
+      <table class="records">
+        <thead>
+          <tr>
+            <th>OLT</th>
+            <th>Slot/PON</th>
+            <th>Potencia salida SLP</th>
+            <th>EDFA</th>
+            <th>IN / OUT</th>
+            <th>Potencia salida EDFA</th>
+            <th>Divisor / Rama</th>
+            <th>ODF</th>
+            <th>Buffer (fila)</th>
+            <th>Hilo (columna)</th>
+            <th>Nombre del nodo</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    // Pega aqui la URL /exec publicada en Google Apps Script para sincronizar en la nube.
+    // Si queda vacia, funciona en modo local usando localStorage.
+    const GOOGLE_SHEETS_API_URL = "";
+    const STORAGE_KEY = "patching_olt_edfa_odf_v2";
+
+    const TIA_COLORS = [
+      { n: 1, name: "Azul", hex: "#2563eb" },
+      { n: 2, name: "Naranja", hex: "#f97316" },
+      { n: 3, name: "Verde", hex: "#16a34a" },
+      { n: 4, name: "Marron", hex: "#92400e" },
+      { n: 5, name: "Gris", hex: "#64748b" },
+      { n: 6, name: "Blanco", hex: "#f8fafc" },
+      { n: 7, name: "Rojo", hex: "#dc2626" },
+      { n: 8, name: "Negro", hex: "#09090b" },
+      { n: 9, name: "Amarillo", hex: "#eab308" },
+      { n: 10, name: "Violeta", hex: "#9333ea" },
+      { n: 11, name: "Rosa", hex: "#ec4899" },
+      { n: 12, name: "Aqua", hex: "#06b6d4" }
+    ];
+
+    const SERVICE_SLOTS = [1,2,3,4,5,6,7,10,11,12,13,14,15,16];
+    const $ = id => document.getElementById(id);
+    const norm = v => String(v ?? "").trim().toLowerCase();
+    const colorOf = n => TIA_COLORS.find(c => c.n === Number(n)) || TIA_COLORS[0];
+
+    let datos = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let readOnlyMode = false;
+    let activeBufferHighlight = 1;
+
+    function esc(txt) {
+      return String(txt ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function avisar(texto, ok = true) {
+      $("msg").textContent = texto;
+      $("msg").style.color = ok ? "var(--ok)" : "var(--danger)";
+    }
+
+    function initSelectors() {
+      $("slot").innerHTML = SERVICE_SLOTS.map(s => `<option value="${s}">Slot ${s}</option>`).join("");
+      $("pon").innerHTML = Array.from({ length: 16 }, (_, i) => i + 1)
+        .map(p => `<option value="${p}">PON ${p}</option>`).join("");
+      $("edfaPuerto").innerHTML = Array.from({ length: 16 }, (_, i) => i + 1)
+        .map(p => `<option value="${p}">IN ${p} -> OUT ${p}</option>`).join("");
+      buildBranches(Number($("divisorTipo").value));
+    }
+
+    function colorOptionsHtml(selected) {
+      return TIA_COLORS.map(c =>
+        `<option value="${c.n}" ${Number(selected) === c.n ? "selected" : ""}>${c.name} ${c.n}</option>`
+      ).join("");
+    }
+
+    function buildBranches(count, preset = null) {
+      const wrap = $("branchesWrap");
+      wrap.innerHTML = "";
+      for (let r = 1; r <= count; r++) {
+        const pre = preset ? preset.find(x => Number(x.rama) === r) : null;
+        const checked = preset ? Boolean(pre) : r === 1;
+        const buf = pre ? Number(pre.buffer) : 1;
+        const hilo = pre ? Number(pre.hilo) : r;
+
+        const row = document.createElement("div");
+        row.className = "branch-row";
+        row.innerHTML = `
+          <label class="branch-check">
+            <input type="checkbox" class="br-check" data-rama="${r}" ${checked ? "checked" : ""} ${readOnlyMode ? "disabled" : ""}>
+            Rama ${r}
+          </label>
+          <div>
+            <label>Buffer (fila)</label>
+            <div class="color-select-wrap">
+              <span class="swatch" id="sw-buf-${r}" style="background:${colorOf(buf).hex}"></span>
+              <select class="br-buf" data-rama="${r}" ${readOnlyMode ? "disabled" : ""}>${colorOptionsHtml(buf)}</select>
+            </div>
+          </div>
+          <div>
+            <label>Hilo (columna)</label>
+            <div class="color-select-wrap">
+              <span class="swatch" id="sw-hilo-${r}" style="background:${colorOf(hilo).hex}"></span>
+              <select class="br-hilo" data-rama="${r}" ${readOnlyMode ? "disabled" : ""}>${colorOptionsHtml(hilo)}</select>
+            </div>
+          </div>
+        `;
+        wrap.appendChild(row);
+      }
+
+      wrap.querySelectorAll(".br-buf").forEach(sel => {
+        sel.addEventListener("change", () => {
+          const r = sel.dataset.rama;
+          activeBufferHighlight = Number(sel.value);
+          $(`sw-buf-${r}`).style.background = colorOf(sel.value).hex;
+          renderPlanes();
+        });
+      });
+      wrap.querySelectorAll(".br-hilo").forEach(sel => {
+        sel.addEventListener("change", () => {
+          const r = sel.dataset.rama;
+          $(`sw-hilo-${r}`).style.background = colorOf(sel.value).hex;
+        });
+      });
+    }
+
+    function setReadOnly(on, labelText = "") {
+      readOnlyMode = on;
+      ["olt","slot","pon","potenciaSlp","edfa","edfaPuerto","odf","nodo","potenciaEdfa","divisor","divisorTipo"]
+        .forEach(id => { $(id).disabled = on; });
+      $("btnGuardar").disabled = on;
+      $("roBanner").classList.toggle("show", on);
+      if (labelText) $("roText").textContent = labelText;
+    }
+
+    function inspectRecord(rec) {
+      const group = datos.filter(r =>
+        norm(r.olt) === norm(rec.olt) &&
+        Number(r.slot) === Number(rec.slot) &&
+        Number(r.pon) === Number(rec.pon)
+      );
+      setReadOnly(true, `Solo lectura: ${rec.olt} Slot ${rec.slot} PON ${rec.pon} (${group.length} rama/s)`);
+      $("olt").value = rec.olt;
+      $("slot").value = Number(rec.slot);
+      $("pon").value = Number(rec.pon);
+      $("potenciaSlp").value = rec.potenciaSlp ?? "";
+      $("edfa").value = rec.edfa;
+      $("edfaPuerto").value = Number(rec.edfaPuerto);
+      $("odf").value = rec.odf;
+      $("nodo").value = rec.nodo ?? "";
+      $("potenciaEdfa").value = rec.potenciaEdfa ?? "";
+      $("divisor").value = rec.divisor;
+      $("divisorTipo").value = String(rec.divisorTipo || 2);
+      activeBufferHighlight = Number(rec.buffer);
+      buildBranches(Number(rec.divisorTipo || 2), group);
+      renderPlanes();
+    }
+
+    function renderPlanes() {
+      const oltKey = norm($("olt").value);
+      const odfKey = norm($("odf").value);
+      $("lblOltActiva").textContent = $("olt").value.trim() || "OLT";
+      $("lblOdfActivo").textContent = $("odf").value.trim() || "ODF";
+
+      const oltDiv = $("oltPlane");
+      oltDiv.innerHTML = "";
+      for (let s = 1; s <= 16; s++) {
+        const isCtrl = s === 8 || s === 9;
+        const col = document.createElement("div");
+        col.className = "slot-col";
+        col.innerHTML = `<div class="slot-hdr ${isCtrl ? "ctrl" : ""}">${isCtrl ? "C" + s : "S" + s}</div>`;
+        for (let p = 1; p <= 16; p++) {
+          const cell = document.createElement("div");
+          cell.textContent = p;
+          if (isCtrl) {
+            cell.className = "pon-cell ctrl";
+            cell.title = `Slot ${s} control`;
+          } else {
+            const match = datos.find(r =>
+              norm(r.olt) === oltKey &&
+              Number(r.slot) === s &&
+              Number(r.pon) === p
+            );
+            cell.className = "pon-cell" + (match ? " used" : "");
+            if (match) {
+              cell.title = `Slot ${s} PON ${p} -> ${match.nodo || match.divisor}`;
+              cell.addEventListener("click", () => inspectRecord(match));
+            }
+          }
+          col.appendChild(cell);
+        }
+        oltDiv.appendChild(col);
+      }
+
+      const odfDiv = $("odfPlane");
+      const tbl = document.createElement("table");
+      tbl.className = "odf-table";
+      const tbody = document.createElement("tbody");
+      for (let b = 1; b <= 12; b++) {
+        const bc = colorOf(b);
+        const tr = document.createElement("tr");
+        const lbl = document.createElement("td");
+        lbl.className = "odf-row-lbl" + (b === activeBufferHighlight ? " active-buf" : "");
+        lbl.innerHTML = `<span class="dot" style="background:${bc.hex}"></span>${bc.name} ${b}${b > 8 ? " (R)" : ""}`;
+        tr.appendChild(lbl);
+
+        for (let h = 1; h <= 12; h++) {
+          const hc = colorOf(h);
+          const td = document.createElement("td");
+          const match = datos.find(r =>
+            norm(r.odf) === odfKey &&
+            Number(r.buffer) === b &&
+            Number(r.hilo) === h
+          );
+          td.className = "odf-cell" + (b > 8 ? " reserve" : "") + (match ? " used" : "");
+          td.textContent = h;
+          td.style.boxShadow = `inset 0 -3px 0 ${hc.hex}`;
+          if (match) {
+            td.title = `Buffer ${bc.name} ${b} / Hilo ${hc.name} ${h} -> ${match.olt} S${match.slot}/P${match.pon}`;
+            td.addEventListener("click", () => inspectRecord(match));
+          }
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      tbl.appendChild(tbody);
+      odfDiv.innerHTML = "";
+      odfDiv.appendChild(tbl);
+    }
+
+    function renderTable() {
+      const q = norm($("buscar").value);
+      const filtrados = datos.filter(r => {
+        const bc = colorOf(r.buffer);
+        const hc = colorOf(r.hilo);
+        const hay = `${r.olt} ${r.slot}/${r.pon} ${r.edfa} ${r.divisor} ${r.odf} ${bc.name} ${r.buffer} ${hc.name} ${r.hilo} ${r.nodo}`.toLowerCase();
+        return hay.includes(q);
+      });
+      $("contador").textContent = `${filtrados.length} de ${datos.length} registro(s)`;
+      $("tbody").innerHTML = filtrados.map(r => {
+        const bc = colorOf(r.buffer);
+        const hc = colorOf(r.hilo);
+        return `
+          <tr>
+            <td><strong>${esc(r.olt)}</strong></td>
+            <td>S${Number(r.slot)} / P${Number(r.pon)}</td>
+            <td>${r.potenciaSlp !== "" && r.potenciaSlp != null ? `${esc(r.potenciaSlp)} dBm` : "-"}</td>
+            <td>${esc(r.edfa)}</td>
+            <td>IN ${Number(r.edfaPuerto)} -> OUT ${Number(r.edfaPuerto)}</td>
+            <td>${r.potenciaEdfa !== "" && r.potenciaEdfa != null ? `${esc(r.potenciaEdfa)} dBm` : "-"}</td>
+            <td>${esc(r.divisor)} (1x${Number(r.divisorTipo)} R${Number(r.rama)})</td>
+            <td>${esc(r.odf)}</td>
+            <td><span class="dot" style="background:${bc.hex}"></span>${bc.name} ${bc.n}</td>
+            <td><span class="dot" style="background:${hc.hex}"></span>${hc.name} ${hc.n}</td>
+            <td>${esc(r.nodo || "-")}</td>
+            <td><button type="button" class="btn-del" onclick="borrar('${esc(r.id)}')">Borrar</button></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderAll() {
+      renderPlanes();
+      renderTable();
+    }
+
+    async function syncFromCloud() {
+      if (!GOOGLE_SHEETS_API_URL) {
+        renderAll();
+        return;
+      }
+      try {
+        const res = await fetch(GOOGLE_SHEETS_API_URL);
+        const rows = await res.json();
+        if (Array.isArray(rows)) {
+          datos = rows;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(datos));
+        }
+        renderAll();
+        avisar("Sincronizado con Google Sheets.");
+      } catch {
+        avisar("No se pudo leer Google Sheets; mostrando copia local.", false);
+        renderAll();
+      }
+    }
+
+    async function persistAdd(items) {
+      datos.push(...items);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(datos));
+      if (GOOGLE_SHEETS_API_URL) {
+        await fetch(GOOGLE_SHEETS_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "addBatch", items })
+        });
+      }
+      renderAll();
+    }
+
+    window.borrar = async function(id) {
+      datos = datos.filter(r => String(r.id) !== String(id));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(datos));
+      if (GOOGLE_SHEETS_API_URL) {
+        await fetch(GOOGLE_SHEETS_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "delete", id })
+        });
+      }
+      renderAll();
+      avisar("Registro eliminado.");
+    };
+
+    $("btnNuevoModo").addEventListener("click", () => {
+      setReadOnly(false);
+      buildBranches(Number($("divisorTipo").value));
+      avisar("Modo de nuevo registro activo.");
+    });
+
+    $("divisorTipo").addEventListener("change", () => {
+      if (!readOnlyMode) buildBranches(Number($("divisorTipo").value));
+    });
+
+    ["olt", "odf"].forEach(id => $(id).addEventListener("input", renderPlanes));
+    $("buscar").addEventListener("input", renderTable);
+    $("btnSync").addEventListener("click", syncFromCloud);
+
+    $("formRuta").addEventListener("submit", async e => {
+      e.preventDefault();
+      if (readOnlyMode) return;
+
+      const olt = $("olt").value.trim();
+      const slot = Number($("slot").value);
+      const pon = Number($("pon").value);
+      const potenciaSlp = $("potenciaSlp").value.trim();
+      const edfa = $("edfa").value.trim();
+      const edfaPuerto = Number($("edfaPuerto").value);
+      const odf = $("odf").value.trim();
+      const nodo = $("nodo").value.trim();
+      const potenciaEdfa = $("potenciaEdfa").value.trim();
+      const divisor = $("divisor").value.trim();
+      const divisorTipo = Number($("divisorTipo").value);
+
+      const checks = Array.from(document.querySelectorAll(".br-check")).filter(c => c.checked);
+      if (checks.length === 0) {
+        return avisar("Marca al menos una rama del divisor para guardar.", false);
+      }
+
+      const nuevos = [];
+      const seenOdf = new Set();
+
+      for (const chk of checks) {
+        const rama = Number(chk.dataset.rama);
+        const buffer = Number(document.querySelector(`.br-buf[data-rama="${rama}"]`).value);
+        const hilo = Number(document.querySelector(`.br-hilo[data-rama="${rama}"]`).value);
+        const odfKey = `${norm(odf)}|${buffer}|${hilo}`;
+
+        if (seenOdf.has(odfKey)) {
+          return avisar(`Repetiste ${colorOf(buffer).name} ${buffer} / ${colorOf(hilo).name} ${hilo} en las ramas marcadas.`, false);
+        }
+        seenOdf.add(odfKey);
+
+        const dupOdf = datos.some(r =>
+          norm(r.odf) === norm(odf) &&
+          Number(r.buffer) === buffer &&
+          Number(r.hilo) === hilo
+        );
+        if (dupOdf) {
+          return avisar(`${odf}: Buffer ${colorOf(buffer).name} ${buffer} + Hilo ${colorOf(hilo).name} ${hilo} ya esta guardado.`, false);
+        }
+
+        const dupRama = datos.some(r =>
+          norm(r.divisor) === norm(divisor) &&
+          Number(r.rama) === rama
+        );
+        if (dupRama) {
+          return avisar(`La rama ${rama} de ${divisor} ya esta ocupada.`, false);
+        }
+
+        nuevos.push({
+          id: (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${rama}-${Math.random()}`),
+          olt, slot, pon, potenciaSlp,
+          edfa, edfaPuerto,
+          potenciaEdfa, divisor, divisorTipo, rama,
+          odf, buffer, hilo, nodo
+        });
+      }
+
+      await persistAdd(nuevos);
+      avisar(`Se guardaron ${nuevos.length} enlace(s).`);
+    });
+
+    $("btnCsv").addEventListener("click", () => {
+      const cols = ["id","olt","slot","pon","potenciaSlp","edfa","edfaPuerto","potenciaEdfa","divisor","divisorTipo","rama","odf","buffer","hilo","nodo"];
+      const lines = [cols.join(",")].concat(
+        datos.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g, '""')}"`).join(","))
+      );
+      descargar(lines.join("\n"), "inventario_olt_edfa_odf.csv", "text/csv;charset=utf-8;");
+    });
+
+    $("btnJson").addEventListener("click", () => {
+      descargar(JSON.stringify(datos, null, 2), "respaldo_olt_edfa_odf.json", "application/json");
+    });
+
+    function descargar(contenido, nombre, tipo) {
+      const blob = new Blob([contenido], { type: tipo });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = nombre;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    initSelectors();
+    syncFromCloud();
+  </script>
+</body>
+</html>
